@@ -12,6 +12,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -25,7 +26,7 @@ type Chamado struct {
 	Dist      int
 	Reservado bool
 }
-
+type Ponto struct{ X, Y int }
 type Ambulancia struct {
 	ID    int
 	X, Y  int
@@ -194,12 +195,13 @@ var (
 	leitor   *bufio.Scanner
 	escritor *bufio.Writer
 
-	hospitais []Hospital
-	tab       *Tabela
-	raizes    []int32
-	expira    [][]int
-	alvo      []int
-	novos     []Chamado
+	hospitais   []Hospital
+	tab         *Tabela
+	raizes      []int32
+	expira      [][]int
+	alvo        []int
+	novos       []Chamado
+	pontosGrafo []PontoNoGrafo
 )
 
 func lerCampos() []string {
@@ -253,22 +255,66 @@ func hospitalMaisProximo(x, y int) (int, int) {
 }
 
 func lerInicio() {
-	lerCampos() // INICIO ...
-	h := inteiro(lerCampos()[1])
+
+	inicio := lerCampos() // INICIO ...
+	fmt.Println(inicio)
+	linhas := inteiro(inicio[1])
+	colunas := inteiro(inicio[2])
+	matriz := make([]bool, linhas*colunas)
+	matriz[0] = true
+	alguma := lerCampos()[1]
+	fmt.Println(alguma)
+	h := inteiro(alguma)
 	for i := 0; i < h; i++ {
 		c := lerCampos()
+		fmt.Println(c)
 		hospitais = append(hospitais, Hospital{inteiro(c[0]), inteiro(c[1])})
 	}
 	k := inteiro(lerCampos()[1])
+	fmt.Println(k)
 	for i := 0; i < k; i++ {
-		lerCampos() // id x y
+		c := lerCampos() // id x y
+		fmt.Println(c)
 	}
 	alvo = make([]int, k)
 	b := inteiro(lerCampos()[1])
+	fmt.Println(b)
 	for i := 0; i < b; i++ {
-		lerCampos() // x1 y1 x2 y2
+		v := lerCampos() // x1 y1 x2 y2
+		fmt.Println("a", v)
+		x1 := inteiro(v[0])
+		x2 := inteiro(v[2])
+		y1 := inteiro(v[1])
+		y2 := inteiro(v[3])
+		for y := y1; y <= y2; y++ {
+			for x := x1; x <= x2; x++ {
+				matriz[y*colunas+x] = true
+			}
+		}
+		cantos := [4]Ponto{
+			{X: x1 - 1, Y: y1 - 1},
+			{X: x2 + 1, Y: y1 - 1},
+			{X: x2 + 1, Y: y2 + 1},
+			{X: x1 - 1, Y: y2 + 1},
+		}
+
+		for _, p := range cantos {
+			if p.X >= 0 && p.X < colunas && p.Y >= 0 && p.Y < linhas {
+				if !matriz[p.Y*colunas+p.X] {
+					fmt.Println("canto valido:", p)
+					pontosGrafo = append(pontosGrafo, PontoNoGrafo{id: fmt.Sprintf("P%d", len(pontosGrafo)), lin: p.X, col: p.Y})
+				}
+			}
+		}
+		pgatual := pontosGrafo[0]
+		j := 1
+		for i := pontosGrafo[0].lin; i < linhas; i++ {
+
+		}
+
 	}
-	lerCampos() // FIM
+	p := lerCampos() // FIM
+	fmt.Println(p)
 	raizes = make([]int32, 2*len(hospitais))
 	tab = Nova(proximoPrimo(1 << 20))
 }
@@ -389,7 +435,8 @@ func jogarTurno(turno int, ambulancias []Ambulancia) {
 			h, _ := hospitalMaisProximo(a.X, a.Y)
 			mov = direcao(a.X, a.Y, hospitais[h].X, hospitais[h].Y)
 		} else {
-			if id := alvo[a.ID]; id != 0 {
+			id := alvo[a.ID]
+			if id != 0 {
 				c := tab.Ptr(id)
 				if c == nil {
 					alvo[a.ID] = 0

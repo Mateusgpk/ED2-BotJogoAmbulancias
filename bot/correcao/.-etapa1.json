@@ -20,7 +20,7 @@
       "criterio": "p99 do processador por turno até 4,0 vezes o do bot indexado (mediana de 10 partidas do cenário estresse), sem passar do teto em mais de 10 turnos por partida",
       "valor": 15,
       "pontos": 15,
-      "motivo": "razão mediana 2,1 (de 1,5 a 3,0); exigido até 4,0",
+      "motivo": "razão mediana 1,9 (de 1,3 a 2,5); exigido até 4,0",
       "pontuacao": false
     },
     {
@@ -38,7 +38,7 @@
       "criterio": "soma de pontos pelo menos 2% maior que a do bot indexado em 10 partidas do cenário estresse",
       "valor": 10,
       "pontos": 10,
-      "motivo": "soma 507196 x 443006 (+14.5%; exigido +2%)",
+      "motivo": "soma 506723 x 443296 (+14.3%; exigido +2%)",
       "pontuacao": true
     }
   ],
@@ -55,5 +55,5 @@
     9,
     10
   ],
-  "quando": "11/11/2026 18:45"
+  "quando": "22/11/2026 14:12"
 }
