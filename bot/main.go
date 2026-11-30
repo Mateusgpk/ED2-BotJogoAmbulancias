@@ -1,18 +1,7 @@
-// Bot de despacho (etapa 1).
-//
-// Estruturas:
-//   - tabela hash id -> Chamado: achar/remover por id em O(1);
-//   - AVL por hospital (duas: comuns e graves), ordenada por (distância do
-//     chamado ao hospital, id): os chamados mais próximos ficam à esquerda;
-//     cada chamado entra só na árvore do hospital mais próximo dele;
-//   - baldes por prazo: expirar chamados sem varrer todos;
-//   - reserva: o chamado escolhido sai da árvore, então duas ambulâncias
-//     nossas nunca seguem para o mesmo chamado.
 package main
 
 import (
 	"bufio"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -195,13 +184,22 @@ var (
 	leitor   *bufio.Scanner
 	escritor *bufio.Writer
 
-	hospitais   []Hospital
-	tab         *Tabela
-	raizes      []int32
-	expira      [][]int
-	alvo        []int
-	novos       []Chamado
-	pontosGrafo []PontoNoGrafo
+	hospitais       []Hospital
+	pontosHospitais []Ponto
+	tab             *Tabela
+	raizes          []int32
+	expira          [][]int
+	alvo            []int
+	novos           []Chamado
+
+	linhas, colunas int
+	bloqueado       []bool
+	alcanceD        []int32
+	alcanceB        []int32
+	linhasBase      []int
+	colunasBase     []int
+	rota            [][]Ponto
+	paraHospital    []bool
 )
 
 func lerCampos() []string {
@@ -255,66 +253,46 @@ func hospitalMaisProximo(x, y int) (int, int) {
 }
 
 func lerInicio() {
+	inicio := lerCampos()
+	linhas = inteiro(inicio[1])
+	colunas = inteiro(inicio[2])
+	bloqueado = make([]bool, linhas*colunas)
+	colunasBase = []int{0, colunas - 1}
+	linhasBase = []int{0, linhas - 1}
 
-	inicio := lerCampos() // INICIO ...
-	fmt.Println(inicio)
-	linhas := inteiro(inicio[1])
-	colunas := inteiro(inicio[2])
-	matriz := make([]bool, linhas*colunas)
-	matriz[0] = true
-	alguma := lerCampos()[1]
-	fmt.Println(alguma)
-	h := inteiro(alguma)
+	h := inteiro(lerCampos()[1])
 	for i := 0; i < h; i++ {
 		c := lerCampos()
-		fmt.Println(c)
-		hospitais = append(hospitais, Hospital{inteiro(c[0]), inteiro(c[1])})
+		x, y := inteiro(c[0]), inteiro(c[1])
+		hospitais = append(hospitais, Hospital{x, y})
+		pontosHospitais = append(pontosHospitais, Ponto{x, y})
 	}
+
 	k := inteiro(lerCampos()[1])
-	fmt.Println(k)
 	for i := 0; i < k; i++ {
-		c := lerCampos() // id x y
-		fmt.Println(c)
+		lerCampos()
 	}
 	alvo = make([]int, k)
+	rota = make([][]Ponto, k)
+	paraHospital = make([]bool, k)
+
 	b := inteiro(lerCampos()[1])
-	fmt.Println(b)
 	for i := 0; i < b; i++ {
-		v := lerCampos() // x1 y1 x2 y2
-		fmt.Println("a", v)
-		x1 := inteiro(v[0])
-		x2 := inteiro(v[2])
-		y1 := inteiro(v[1])
-		y2 := inteiro(v[3])
+		v := lerCampos()
+		x1, y1, x2, y2 := inteiro(v[0]), inteiro(v[1]), inteiro(v[2]), inteiro(v[3])
 		for y := y1; y <= y2; y++ {
 			for x := x1; x <= x2; x++ {
-				matriz[y*colunas+x] = true
+				bloqueado[y*colunas+x] = true
 			}
 		}
-		cantos := [4]Ponto{
-			{X: x1 - 1, Y: y1 - 1},
-			{X: x2 + 1, Y: y1 - 1},
-			{X: x2 + 1, Y: y2 + 1},
-			{X: x1 - 1, Y: y2 + 1},
-		}
-
-		for _, p := range cantos {
-			if p.X >= 0 && p.X < colunas && p.Y >= 0 && p.Y < linhas {
-				if !matriz[p.Y*colunas+p.X] {
-					fmt.Println("canto valido:", p)
-					pontosGrafo = append(pontosGrafo, PontoNoGrafo{id: fmt.Sprintf("P%d", len(pontosGrafo)), lin: p.X, col: p.Y})
-				}
-			}
-		}
-		pgatual := pontosGrafo[0]
-		j := 1
-		for i := pontosGrafo[0].lin; i < linhas; i++ {
-
-		}
-
+		colunasBase = append(colunasBase, x1-1, x2+1)
+		linhasBase = append(linhasBase, y1-1, y2+1)
 	}
-	p := lerCampos() // FIM
-	fmt.Println(p)
+	colunasBase = limpaLinhas(colunasBase, colunas)
+	linhasBase = limpaLinhas(linhasBase, linhas)
+	calculaAlcances()
+
+	lerCampos()
 	raizes = make([]int32, 2*len(hospitais))
 	tab = Nova(proximoPrimo(1 << 20))
 }
@@ -330,7 +308,7 @@ func novoChamado(c []string) {
 	id, x, y, valor, prazo := inteiro(c[0]), inteiro(c[1]), inteiro(c[2]), inteiro(c[3]), inteiro(c[4])
 	h, d := hospitalMaisProximo(x, y)
 	arv := 2 * h
-	if valor >= 60 { // grave
+	if valor >= 60 {
 		arv++
 	}
 	ch := Chamado{ID: id, X: x, Y: y, Valor: valor, Prazo: prazo, Arv: arv, Dist: d}
@@ -381,7 +359,7 @@ func escolher(a Ambulancia, turno int) int {
 			c := tab.Ptr(int(nos[n].id))
 			if c != nil {
 				da := distancia(a.X, a.Y, c.X, c.Y)
-				if c.Prazo >= turno+da-1 { // chega a tempo
+				if c.Prazo >= turno+da-1 {
 					validos++
 					s := float64(c.Valor) / float64(da+c.Dist)
 					if s > melhorScore {
@@ -429,19 +407,25 @@ func trocarAlvo(a Ambulancia, turno int) {
 
 func jogarTurno(turno int, ambulancias []Ambulancia) {
 	for _, a := range ambulancias {
-		mov := "P"
+		pos := Ponto{a.X, a.Y}
 		if !a.Livre {
 			alvo[a.ID] = 0
-			h, _ := hospitalMaisProximo(a.X, a.Y)
-			mov = direcao(a.X, a.Y, hospitais[h].X, hospitais[h].Y)
+			if !paraHospital[a.ID] {
+				paraHospital[a.ID] = true
+				rota[a.ID] = calculaRota(pos, pontosHospitais)
+			}
 		} else {
-			id := alvo[a.ID]
-			if id != 0 {
-				c := tab.Ptr(id)
+			if paraHospital[a.ID] {
+				paraHospital[a.ID] = false
+				rota[a.ID] = nil
+			}
+			antes := alvo[a.ID]
+			if antes != 0 {
+				c := tab.Ptr(antes)
 				if c == nil {
 					alvo[a.ID] = 0
 				} else if c.Prazo < turno+distancia(a.X, a.Y, c.X, c.Y)-1 {
-					liberar(id)
+					liberar(antes)
 					alvo[a.ID] = 0
 				}
 			}
@@ -450,11 +434,19 @@ func jogarTurno(turno int, ambulancias []Ambulancia) {
 			} else {
 				alvo[a.ID] = escolher(a, turno)
 			}
-			if id := alvo[a.ID]; id != 0 {
-				c := tab.Ptr(id)
-				mov = direcao(a.X, a.Y, c.X, c.Y)
+			if alvo[a.ID] != antes {
+				rota[a.ID] = nil
+				if id := alvo[a.ID]; id != 0 {
+					c := tab.Ptr(id)
+					rota[a.ID] = calculaRota(pos, []Ponto{{c.X, c.Y}})
+					if rota[a.ID] == nil {
+						remover(id)
+						alvo[a.ID] = 0
+					}
+				}
 			}
 		}
+		mov := proximoPasso(a)
 		escritor.WriteString(strconv.Itoa(a.ID))
 		escritor.WriteString(" ")
 		escritor.WriteString(mov)
@@ -492,18 +484,18 @@ func main() {
 		}
 		expirar(turno)
 
-		k := inteiro(lerCampos()[1]) // AMBULANCIAS k
+		k := inteiro(lerCampos()[1])
 		ambulancias := make([]Ambulancia, k)
 		for i := 0; i < k; i++ {
 			c := lerCampos()
 			ambulancias[i] = Ambulancia{inteiro(c[0]), inteiro(c[1]), inteiro(c[2]), c[3] == "LIVRE"}
 		}
 
-		e := inteiro(lerCampos()[1]) // PLACAR e
+		e := inteiro(lerCampos()[1])
 		for i := 0; i < e; i++ {
 			lerCampos()
 		}
-		lerCampos() // FIM
+		lerCampos()
 
 		jogarTurno(turno, ambulancias)
 	}

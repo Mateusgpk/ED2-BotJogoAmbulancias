@@ -1,7 +1,7 @@
 {
   "entrega": ".",
   "etapa": 1,
-  "pontos": 45,
+  "pontos": 25,
   "maximo": 45,
   "compilou": true,
   "testes": [
@@ -20,7 +20,7 @@
       "criterio": "p99 do processador por turno até 4,0 vezes o do bot indexado (mediana de 10 partidas do cenário estresse), sem passar do teto em mais de 10 turnos por partida",
       "valor": 15,
       "pontos": 15,
-      "motivo": "razão mediana 1,9 (de 1,3 a 2,5); exigido até 4,0",
+      "motivo": "razão mediana 2,0 (de 1,1 a 3,9); exigido até 4,0",
       "pontuacao": false
     },
     {
@@ -28,8 +28,8 @@
       "nome": "Bot ingênuo",
       "criterio": "soma de pontos pelo menos 10% maior que a do bot ingênuo em 10 partidas do cenário medio",
       "valor": 10,
-      "pontos": 10,
-      "motivo": "soma 95958 x 51105 (+87.8%; exigido +10%)",
+      "pontos": 0,
+      "motivo": "soma 94922 x 50016 (+89.8%; exigido +10%); zerado por recurso proibido (ver Restrições de implementação)",
       "pontuacao": true
     },
     {
@@ -37,12 +37,18 @@
       "nome": "Bot indexado",
       "criterio": "soma de pontos pelo menos 2% maior que a do bot indexado em 10 partidas do cenário estresse",
       "valor": 10,
-      "pontos": 10,
-      "motivo": "soma 506723 x 443296 (+14.3%; exigido +2%)",
+      "pontos": 0,
+      "motivo": "soma 477415 x 448462 (+6.5%; exigido +2%); zerado por recurso proibido (ver Restrições de implementação)",
       "pontuacao": true
     }
   ],
-  "alertas": null,
+  "alertas": [
+    {
+      "local": "grafo.go:4",
+      "texto": "importa container/heap",
+      "proibido": true
+    }
+  ],
   "sementes": [
     1,
     2,
@@ -55,5 +61,5 @@
     9,
     10
   ],
-  "quando": "22/11/2026 14:12"
+  "quando": "29/11/2026 23:46"
 }
